@@ -27,7 +27,7 @@ go get github.com/sumup/acp
 | [`acpwebhook`](https://pkg.go.dev/github.com/sumup/acp/acpwebhook) | Send signed order lifecycle events. |
 | [`acpauth`](https://pkg.go.dev/github.com/sumup/acp/acpauth) | Implement bearer-token authorization. |
 | [`signature`](https://pkg.go.dev/github.com/sumup/acp/signature) | Verify optional signed ACP requests. |
-| [`discount`](https://pkg.go.dev/github.com/sumup/acp/discount), [`extension`](https://pkg.go.dev/github.com/sumup/acp/extension) | Use generated extension models. |
+| [`acpdiscount`](https://pkg.go.dev/github.com/sumup/acp/acpdiscount), [`acpextension`](https://pkg.go.dev/github.com/sumup/acp/acpextension) | Use generated extension models. |
 
 ## Server handlers
 
