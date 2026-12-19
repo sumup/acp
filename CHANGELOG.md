@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.2.0](https://github.com/sumup/acp/compare/v0.1.0...v0.2.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* Replace discount and extension imports with github.com/sumup/acp/acpdiscount and github.com/sumup/acp/acpextension and update package qualifiers.
+
+### Features
+
+* improve testing setup ([1084063](https://github.com/sumup/acp/commit/1084063291c85c337c4259b94617fd232b5f017c))
+* support ACP checkout previews and feed update IDs ([#7](https://github.com/sumup/acp/issues/7)) ([f2b5950](https://github.com/sumup/acp/commit/f2b595091ca3dde531ccb5a1918acf31b27246d4))
+
+
+### Bug Fixes
+
+* release config ([608bc89](https://github.com/sumup/acp/commit/608bc89a69d0caf51aaf2533f8e05c2563ab5dc0))
+
+
+### Code Refactoring
+
+* prefix discount and extension packages with acp ([#8](https://github.com/sumup/acp/issues/8)) ([8314a08](https://github.com/sumup/acp/commit/8314a08fc77f47e72b369b8b2fda21f31432afc7))
+
 ## [0.1.0](https://github.com/sumup/acp/compare/v0.0.1...v0.1.0) (2026-08-15)
 
 
