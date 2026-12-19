@@ -25,6 +25,9 @@ type RequestContext struct {
 	//
 	// Example: idempotency_key_123
 	IdempotencyKey string
+	// IdempotentReplayed is set by the provider before returning a cached
+	// response for this key. It is never read from request headers.
+	IdempotentReplayed bool
 	// Unique key for each request for tracing purposes.
 	//
 	// Example: request_id_123

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"sync"
 
 	"github.com/sumup/acp"
 	"github.com/sumup/acp/acpauth"
@@ -16,7 +17,16 @@ import (
 //go:embed spec/openapi.acpcheckout.yaml
 var openAPISpec []byte
 
-var requestValidator = openapi.MustNewRequestValidator(openAPISpec)
+//go:embed spec/openapi.acpcheckout.unreleased.yaml
+var unreleasedSpec []byte
+
+var stableValidator = sync.OnceValue(func() *openapi.RequestValidator {
+	return openapi.MustNewRequestValidator(openAPISpec)
+})
+
+var unreleasedValidator = sync.OnceValue(func() *openapi.RequestValidator {
+	return openapi.MustNewRequestValidator(unreleasedSpec)
+})
 
 //go:generate go tool go.uber.org/mock/mockgen -source=$GOFILE -destination=handler_mock_test.go -package=acpcheckout_test
 
@@ -47,7 +57,17 @@ type Provider interface {
 type Option func(*config)
 
 type config struct {
-	mux *http.ServeMux
+	mux        *http.ServeMux
+	unreleased bool
+}
+
+// WithUnreleasedFields enables the [draft checkout schema] with item URLs,
+// suggested prices and final fulfillment details. Providers must apply final
+// fulfillment changes before processing payment. The API-Version stays unchanged.
+//
+// [draft checkout schema]: https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/blob/7fdd78df677a94dce04c770644b0fbbb1401272b/spec/unreleased/openapi/openapi.agentic_checkout.yaml
+func WithUnreleasedFields() Option {
+	return func(c *config) { c.unreleased = true }
 }
 
 // WithServeMux registers ACP checkout routes on mux instead of creating a new [http.ServeMux].
@@ -59,9 +79,10 @@ func WithServeMux(mux *http.ServeMux) Option {
 
 // Handler wires ACP checkout routes to a [Provider].
 type Handler struct {
-	service Provider
-	mux     *srv.Mux
-	auth    acpauth.Authorizer
+	service   Provider
+	validator *openapi.RequestValidator
+	mux       *srv.Mux
+	auth      acpauth.Authorizer
 }
 
 // NewHandler returns a [Handler] that serves the ACP checkout API.
@@ -75,6 +96,11 @@ func NewHandler(service Provider, authorizer acpauth.Authorizer, opts ...Option)
 	h := &Handler{
 		service: service,
 		auth:    authorizer,
+	}
+	if cfg.unreleased {
+		h.validator = unreleasedValidator()
+	} else {
+		h.validator = stableValidator()
 	}
 	h.mux = srv.NewMux(cfg.mux)
 	h.registerRoutes()
@@ -96,7 +122,7 @@ func (h *Handler) registerRoutes() {
 }
 
 func (h *Handler) handleCreate(w http.ResponseWriter, r *http.Request) error {
-	if err := requestValidator.Validate(r); err != nil {
+	if err := h.validator.Validate(r); err != nil {
 		return err
 	}
 
@@ -117,7 +143,7 @@ func (h *Handler) handleCreate(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) handleGet(w http.ResponseWriter, r *http.Request) error {
-	if err := requestValidator.Validate(r); err != nil {
+	if err := h.validator.Validate(r); err != nil {
 		return err
 	}
 
@@ -137,7 +163,7 @@ func (h *Handler) handleGet(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) handleUpdate(w http.ResponseWriter, r *http.Request) error {
-	if err := requestValidator.Validate(r); err != nil {
+	if err := h.validator.Validate(r); err != nil {
 		return err
 	}
 
@@ -164,7 +190,7 @@ func (h *Handler) handleUpdate(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) handleComplete(w http.ResponseWriter, r *http.Request) error {
-	if err := requestValidator.Validate(r); err != nil {
+	if err := h.validator.Validate(r); err != nil {
 		return err
 	}
 
@@ -191,7 +217,7 @@ func (h *Handler) handleComplete(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) handleCancel(w http.ResponseWriter, r *http.Request) error {
-	if err := requestValidator.Validate(r); err != nil {
+	if err := h.validator.Validate(r); err != nil {
 		return err
 	}
 

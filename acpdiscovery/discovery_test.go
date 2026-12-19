@@ -16,10 +16,10 @@ func TestHandlerServesDiscoveryDocument(t *testing.T) {
 		Protocol: Protocol{
 			Name:              ProtocolName,
 			Version:           acp.APIVersion,
-			SupportedVersions: []string{acp.APIVersion},
+			SupportedVersions: []string{"2026-01-30", acp.APIVersion},
 		},
 		APIBaseURL: "https://merchant.example/acp",
-		Transports: []Transport{TransportREST},
+		Transports: []Transport{TransportREST, TransportMCP},
 		Capabilities: Capabilities{
 			Services: []Service{ServiceCheckout, ServiceCarts},
 		},
@@ -45,21 +45,50 @@ func TestHandlerServesDiscoveryDocument(t *testing.T) {
 	}
 }
 
-func TestNewHandlerRejectsVersionOrderMismatch(t *testing.T) {
+func TestNewHandler(t *testing.T) {
 	t.Parallel()
 
-	_, err := NewHandler(Document{
-		Protocol: Protocol{
-			Name:              ProtocolName,
-			Version:           acp.APIVersion,
-			SupportedVersions: []string{"2026-01-30"},
-		},
-		APIBaseURL: "https://merchant.example/acp",
-		Capabilities: Capabilities{
-			Services: []Service{ServiceCheckout},
-		},
-	})
-	if err == nil {
-		t.Fatal("NewHandler() error = nil")
+	for _, tc := range []struct {
+		name   string
+		change func(*Document)
+	}{
+		{"latest version mismatch", func(d *Document) { d.Protocol.Version = "2026-01-30" }},
+		{"invalid current date", func(d *Document) {
+			d.Protocol.Version = "2026-02-30"
+			d.Protocol.SupportedVersions = []string{d.Protocol.Version}
+		}},
+		{"invalid earlier date", func(d *Document) {
+			d.Protocol.SupportedVersions = []string{"2026-1-30", acp.APIVersion}
+		}},
+		{"versions out of order", func(d *Document) {
+			d.Protocol.SupportedVersions = []string{"2026-01-30", "2026-01-16", acp.APIVersion}
+		}},
+		{"missing transports", func(d *Document) { d.Transports = nil }},
+		{"missing REST", func(d *Document) { d.Transports = []Transport{TransportMCP} }},
+		{"unknown transport", func(d *Document) { d.Transports = []Transport{TransportREST, "other"} }},
+		{"unknown service", func(d *Document) { d.Capabilities.Services = []Service{"other"} }},
+		{"unknown intervention", func(d *Document) {
+			d.Capabilities.InterventionTypes = []InterventionType{"other"}
+		}},
+		{"missing extension name", func(d *Document) { d.Capabilities.Extensions = []Extension{{}} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			document := Document{
+				Protocol: Protocol{
+					Name:              ProtocolName,
+					Version:           acp.APIVersion,
+					SupportedVersions: []string{acp.APIVersion},
+				},
+				APIBaseURL:   "https://merchant.example/acp",
+				Transports:   []Transport{TransportREST},
+				Capabilities: Capabilities{Services: []Service{ServiceCheckout}},
+			}
+			tc.change(&document)
+			if _, err := NewHandler(document); err == nil {
+				t.Fatal("NewHandler() accepted invalid document")
+			}
+		})
 	}
 }

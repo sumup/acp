@@ -1,0 +1,16 @@
+overlay: 1.0.0
+info:
+  title: Optional feed update identifiers from the unreleased ACP Feed API
+  version: 1.0.0
+actions:
+  - target: $.components.schemas.Product.properties
+    update:
+      last_update_id:
+        type: string
+        readOnly: true
+        description: Identifier of the most recent upsert that affected this product. Omitted from upsert requests.
+  - target: $.components.schemas.UpsertProductsResponse.properties
+    update:
+      feed_update_id:
+        type: string
+        description: Agent-generated identifier for this accepted upsert. Compare it with each product's last_update_id.

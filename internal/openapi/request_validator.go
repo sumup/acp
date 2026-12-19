@@ -76,17 +76,21 @@ func (v *RequestValidator) Validate(req *http.Request) *acp.Error {
 }
 
 func convertValidationErrors(errs []*validatorerrors.ValidationError) *acp.Error {
-	errs = nonHeaderValidationErrors(errs)
-	if len(errs) == 0 {
-		return nil
-	}
-
 	code := acp.ErrorCode(acp.InvalidRequest)
-	message := "request validation failed"
+	var message string
 	status := http.StatusBadRequest
 
 	var param string
 	for _, err := range errs {
+		if isHeaderValidationError(err) {
+			// Middleware handles the other headers. Only some APIs declare Timestamp.
+			if strings.EqualFold(err.ParameterName, "Timestamp") {
+				return acp.NewInvalidRequestError("Timestamp header must be in RFC 3339 format")
+			}
+			continue
+		}
+
+		message = "request validation failed"
 		if path, reason := firstSchemaDetail(err); path != "" || reason != "" {
 			if path != "" {
 				param = path
@@ -110,22 +114,14 @@ func convertValidationErrors(errs []*validatorerrors.ValidationError) *acp.Error
 		}
 	}
 
+	if message == "" {
+		return nil
+	}
 	payload := acp.NewHTTPError(status, acp.InvalidRequest, code, message)
 	if param != "" {
 		payload.Param = &param
 	}
 	return payload
-}
-
-func nonHeaderValidationErrors(errs []*validatorerrors.ValidationError) []*validatorerrors.ValidationError {
-	filtered := errs[:0]
-	for _, err := range errs {
-		if isHeaderValidationError(err) {
-			continue
-		}
-		filtered = append(filtered, err)
-	}
-	return filtered
 }
 
 func isHeaderValidationError(err *validatorerrors.ValidationError) bool {

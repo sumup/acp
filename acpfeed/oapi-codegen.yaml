@@ -7,3 +7,5 @@ output-options:
   skip-prune: true
   user-templates:
     imports.tmpl: ../internal/oapi-codegen/imports.tmpl
+  overlay:
+    path: oapi-codegen-overlay.yaml

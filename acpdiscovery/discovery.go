@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
+	"time"
 )
 
 const (
@@ -80,6 +82,9 @@ type Handler struct {
 }
 
 // NewHandler validates and serializes document for concurrent serving.
+// The [discovery proposal] requires REST and a chronological list of API dates.
+//
+// [discovery proposal]: https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/blob/main/rfcs/rfc.discovery.md#10-conformance-checklist
 func NewHandler(document Document) (*Handler, error) {
 	if err := validate(document); err != nil {
 		return nil, err
@@ -116,12 +121,47 @@ func validate(document Document) error {
 	if latest := document.Protocol.SupportedVersions[len(document.Protocol.SupportedVersions)-1]; latest != document.Protocol.Version {
 		return errors.New("discovery: protocol version must be the last supported version")
 	}
+	for _, version := range document.Protocol.SupportedVersions {
+		if _, err := time.Parse(time.DateOnly, version); err != nil {
+			return fmt.Errorf("discovery: invalid supported version: %w", err)
+		}
+	}
+	if !slices.IsSorted(document.Protocol.SupportedVersions) {
+		return errors.New("discovery: supported versions must be in chronological order")
+	}
 	baseURL, err := url.Parse(document.APIBaseURL)
 	if err != nil || !baseURL.IsAbs() || baseURL.Host == "" {
 		return errors.New("discovery: API base URL must be absolute")
 	}
+	if !slices.Contains(document.Transports, TransportREST) {
+		return errors.New("discovery: REST transport is required")
+	}
+	for _, transport := range document.Transports {
+		if transport != TransportREST && transport != TransportMCP {
+			return fmt.Errorf("discovery: unknown transport %q", transport)
+		}
+	}
 	if len(document.Capabilities.Services) == 0 {
 		return errors.New("discovery: at least one service is required")
+	}
+	for _, service := range document.Capabilities.Services {
+		switch service {
+		case ServiceCheckout, ServiceOrders, ServiceDelegatePayment, ServiceCarts:
+		default:
+			return fmt.Errorf("discovery: unknown service %q", service)
+		}
+	}
+	for _, intervention := range document.Capabilities.InterventionTypes {
+		switch intervention {
+		case Intervention3DS, InterventionBiometric, InterventionAddressVerification:
+		default:
+			return fmt.Errorf("discovery: unknown intervention type %q", intervention)
+		}
+	}
+	for _, extension := range document.Capabilities.Extensions {
+		if extension.Name == "" {
+			return errors.New("discovery: extension name is required")
+		}
 	}
 	return nil
 }

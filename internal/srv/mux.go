@@ -96,6 +96,9 @@ func WriteJSON(w http.ResponseWriter, r *http.Request, status int, payload any) 
 	w.Header().Set("Content-Type", "application/json")
 	if key := r.Header.Get("Idempotency-Key"); key != "" {
 		w.Header().Set("Idempotency-Key", key)
+		if rc := acp.RequestContextFromContext(r.Context()); rc != nil && rc.IdempotentReplayed && r.Method == http.MethodPost {
+			w.Header().Set("Idempotent-Replayed", "true")
+		}
 	}
 	if id := r.Header.Get("Request-Id"); id != "" {
 		w.Header().Set("Request-Id", id)

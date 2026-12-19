@@ -147,6 +147,9 @@ type Product struct {
 	// Id Stable global identifier for this product.
 	Id string `json:"id"`
 
+	// LastUpdateId Identifier of the most recent upsert that affected this product. Omitted from upsert requests.
+	LastUpdateId *string `json:"last_update_id,omitempty"`
+
 	// Media Media assets associated with the product.
 	Media *[]Media `json:"media,omitempty"`
 
@@ -209,6 +212,9 @@ type UpsertProductsRequest struct {
 type UpsertProductsResponse struct {
 	// Accepted Whether the submitted product upsert payload was accepted for processing.
 	Accepted bool `json:"accepted"`
+
+	// FeedUpdateId Agent-generated identifier for this accepted upsert. Compare it with each product's last_update_id.
+	FeedUpdateId *string `json:"feed_update_id,omitempty"`
 
 	// Id Identifier for the feed whose product upsert was processed.
 	Id string `json:"id"`
