@@ -1900,6 +1900,9 @@ type CheckoutSessionCompleteRequest struct {
 	// Buyer Information about the buyer including contact details, company info, and loyalty status
 	Buyer *Buyer `json:"buyer,omitempty"`
 
+	// FulfillmentDetails Details about how items will be fulfilled (shipping, pickup, or delivery information)
+	FulfillmentDetails *FulfillmentDetails `json:"fulfillment_details,omitempty"`
+
 	// MarketingConsents Buyer's marketing consent decisions. Agents SHOULD include an entry for each consent option surfaced to the buyer. Options not surfaced MUST be omitted -- omission preserves existing subscription state. Sellers SHOULD ignore entries in marketing_consents that do not correspond to a channel in marketing_consent_options.
 	MarketingConsents *[]MarketingConsent `json:"marketing_consents,omitempty"`
 
@@ -2600,8 +2603,14 @@ type Item struct {
 	// Name Display name of the item
 	Name *string `json:"name,omitempty"`
 
+	// SuggestedPrice Agent-provided price expectation with provenance. Allows the agent to communicate the price it displayed to the buyer, along with the catalog source and observation timestamp. The seller uses this information to verify the price origin and decide whether to honor it.
+	SuggestedPrice *SuggestedPrice `json:"suggested_price,omitempty"`
+
 	// UnitAmount Price per unit in minor currency units (e.g. 100 cents for $1.00 or 100 for ¥100)
 	UnitAmount *int `json:"unit_amount,omitempty"`
+
+	// Url Product page URL for this item. When present, sellers MAY use it to resolve the specific product the line item refers to (for example, to disambiguate when the same item identifier or SKU is cross-listed across multiple brands or storefronts under a single seller account).
+	Url *string `json:"url,omitempty"`
 }
 
 // LineItem A line item in the checkout representing a product with pricing, discounts, and fulfillment details
@@ -3108,6 +3117,21 @@ type PaymentResponse struct {
 	Provider *string `json:"provider,omitempty"`
 }
 
+// PriceSource Structured provenance describing where the agent obtained a price. Connects to the Feed API identifiers for protocol-level verification.
+type PriceSource struct {
+	// Channel Feed update channel through which the data was published. Known values include api, file, and partner_platform.
+	Channel *string `json:"channel,omitempty"`
+
+	// FeedId Identifier of the product feed from which the price was obtained.
+	FeedId string `json:"feed_id"`
+
+	// FeedUpdateId Version identifier of the specific feed update that contained this price. Corresponds to the feed_update_id returned by PATCH /feeds/{id}/products.
+	FeedUpdateId *string `json:"feed_update_id,omitempty"`
+
+	// UpdatedAt RFC 3339 timestamp of the feed update from which the price was observed.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
 // ProtocolVersion Protocol metadata included in checkout responses. Indicates the ACP version.
 type ProtocolVersion struct {
 	// Version ACP protocol version in YYYY-MM-DD format.
@@ -3163,6 +3187,18 @@ type SelectedFulfillmentOptionType string
 type SplitPayment struct {
 	// Amount Payment amount in minor currency units (e.g. 100 cents for $1.00 or 100 for ¥100) for this split
 	Amount int `json:"amount"`
+}
+
+// SuggestedPrice Agent-provided price expectation with provenance. Allows the agent to communicate the price it displayed to the buyer, along with the catalog source and observation timestamp. The seller uses this information to verify the price origin and decide whether to honor it.
+type SuggestedPrice struct {
+	// Amount Suggested price per unit in minor currency units (e.g. 100 cents for $1.00 or 100 for yen 100). This is the price the agent displayed to the buyer.
+	Amount int `json:"amount"`
+
+	// ObservedAt RFC 3339 timestamp when the agent last observed this price from the source.
+	ObservedAt time.Time `json:"observed_at"`
+
+	// Source Structured provenance describing where the agent obtained a price. Connects to the Feed API identifiers for protocol-level verification.
+	Source PriceSource `json:"source"`
 }
 
 // SupportInfo Customer support contact information including email, phone, and URL

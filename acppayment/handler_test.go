@@ -35,6 +35,7 @@ func TestDelegatedPaymentHandler_Create(t *testing.T) {
 			if requestCtx.APIVersion != acp.APIVersion {
 				t.Fatalf("unexpected api version %q", requestCtx.APIVersion)
 			}
+			requestCtx.IdempotentReplayed = true
 			return &acppayment.DelegatePaymentResponse{
 				Id:       "vt_1",
 				Created:  time.Now().UTC(),
@@ -54,6 +55,9 @@ func TestDelegatedPaymentHandler_Create(t *testing.T) {
 
 	h.ServeHTTP(rec, req)
 
+	if got := rec.Header().Get("Idempotent-Replayed"); got != "true" {
+		t.Fatalf("Idempotent-Replayed = %q", got)
+	}
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201 got %d body=%s", rec.Code, rec.Body.String())
 	}
